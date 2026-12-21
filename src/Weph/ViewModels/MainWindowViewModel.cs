@@ -61,6 +61,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         nameof(HasPendingChanges), nameof(PendingSummary), nameof(HasNoCheckpoints), nameof(OverviewError),
         nameof(IsModified), nameof(IsClean), nameof(IsProblem),
         nameof(IsOpenElsewhere), nameof(OpenElsewhereText), nameof(HasRecoveredCheckpoints), nameof(RecoveredText),
+        nameof(HasBackupError), nameof(BackupErrorText),
         nameof(ConfirmationText))]
     [NotifyCanExecuteChangedFor(nameof(CommitCommand))]
     public partial DocumentOverview? Overview { get; set; }
@@ -110,6 +111,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public string OpenElsewhereText => Overview?.OpenIn is { } editor
         ? $"This file is open in {editor}. Saving there writes {editor}'s copy over the file and drops what Weph changed since it was opened. Save and close it in {editor} before you commit or restore."
+        : string.Empty;
+
+    public bool HasBackupError => Overview?.BackupError is not null;
+
+    public string BackupErrorText => Overview?.BackupError is { } error
+        ? $"Weph could not update its backup of this history ({error}). Your checkpoints are safe inside the file, but they cannot be recovered if another app saves over it. Weph tries again on every refresh."
         : string.Empty;
 
     public bool HasRecoveredCheckpoints => Overview?.RecoveredCheckpointCount > 0;
@@ -375,7 +382,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             var overview = await Task.Run(() => _documents.GetOverviewAsync(file.Path));
             file.Apply(overview);
             if (file == SelectedFile && Overview is not null
-                && (overview.State != Overview.State || overview.OpenIn != Overview.OpenIn || overview.RecoveredCheckpointCount != Overview.RecoveredCheckpointCount))
+                && (overview.State != Overview.State || overview.OpenIn != Overview.OpenIn || overview.RecoveredCheckpointCount != Overview.RecoveredCheckpointCount
+                    || overview.BackupError != Overview.BackupError))
             {
                 await ReloadSelectedAsync();
             }

@@ -18,7 +18,7 @@ public sealed class HistoryMergeTests
             blobs.Add(hash, history.Blobs.Get(hash));
         }
 
-        return new CheckpointHistory([.. history.Checkpoints], history.HeadId, blobs);
+        return new CheckpointHistory([.. history.Checkpoints], history.HeadId, blobs, history.DeletedIds);
     }
 
     [Fact]
@@ -143,5 +143,76 @@ public sealed class HistoryMergeTests
     public void Merge_rejects_a_missing_file_history()
     {
         Assert.Throws<ArgumentNullException>(() => HistoryMerge.Merge(null!, new CheckpointHistory()));
+    }
+
+    [Fact]
+    public void A_checkpoint_deleted_in_the_file_is_not_recovered_from_a_stale_backup()
+    {
+        var embedded = new CheckpointHistory();
+        var one = Commit(embedded, "1");
+        var two = Commit(embedded, "2");
+        var backup = Copy(embedded);
+        embedded.Remove(one.Id);
+
+        var result = HistoryMerge.Merge(embedded, backup);
+
+        Assert.Equal(two.Id, Assert.Single(result.History.Checkpoints).Id);
+        Assert.Equal(0, result.RecoveredCount);
+        Assert.True(result.BackupIsOutdated);
+    }
+
+    [Fact]
+    public void Lost_checkpoints_are_recovered_while_deleted_ones_stay_deleted()
+    {
+        var embedded = new CheckpointHistory();
+        var one = Commit(embedded, "1");
+        var two = Commit(embedded, "2");
+        var backup = Copy(embedded);
+        var three = Commit(backup, "3");
+        embedded.Remove(one.Id);
+
+        var result = HistoryMerge.Merge(embedded, backup);
+
+        Assert.Equal([two.Id, three.Id], result.History.Checkpoints.Select(c => c.Id));
+        Assert.Null(result.History.Checkpoints[0].ParentId);
+        Assert.Equal(three.Id, result.History.HeadId);
+        Assert.Contains(one.Id, result.History.DeletedIds);
+        Assert.False(result.History.Blobs.Contains(Hash("1")));
+        Assert.Equal(1, result.RecoveredCount);
+        Assert.True(result.BackupIsOutdated);
+    }
+
+    [Fact]
+    public void An_older_copy_of_the_file_does_not_bring_a_deleted_checkpoint_back()
+    {
+        var backup = new CheckpointHistory();
+        var one = Commit(backup, "1");
+        var older = Copy(backup); // its head is the checkpoint that gets deleted
+        var two = Commit(backup, "2");
+        backup.Remove(one.Id);
+
+        var result = HistoryMerge.Merge(older, backup);
+
+        Assert.Equal(two.Id, Assert.Single(result.History.Checkpoints).Id);
+        Assert.Equal(two.Id, result.History.HeadId);
+        Assert.False(result.BackupIsOutdated);
+    }
+
+    [Fact]
+    public void When_each_side_deleted_the_others_head_the_history_keeps_a_head()
+    {
+        var embedded = new CheckpointHistory();
+        var one = Commit(embedded, "1");
+        var two = Commit(embedded, "2");
+        var backup = Copy(embedded);
+        embedded.Remove(one.Id);
+        backup.MoveHead(one.Id);
+        backup.Remove(two.Id);
+
+        var result = HistoryMerge.Merge(embedded, backup);
+
+        Assert.Equal(two.Id, Assert.Single(result.History.Checkpoints).Id);
+        Assert.Equal(two.Id, result.History.HeadId);
+        Assert.DoesNotContain(two.Id, result.History.DeletedIds);
     }
 }

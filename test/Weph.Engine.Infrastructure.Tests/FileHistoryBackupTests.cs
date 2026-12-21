@@ -103,6 +103,45 @@ public sealed class FileHistoryBackupTests : IDisposable
         Assert.Null(await _backup.LoadAsync(Document(), Ct));
     }
 
+    [Theory]
+    [InlineData("2147483648")]
+    [InlineData("x")]
+    public async Task A_backup_with_a_damaged_blob_length_is_ignored(string damagedLength)
+    {
+        await _backup.SaveAsync(Document(), HistoryOf(Zip(("a.xml", "1"))), Ct);
+        var path = _backup.GetBackupPath(Document());
+        var xml = System.Xml.Linq.XDocument.Load(path);
+        var blob = xml.Descendants().First(e => e.Name.LocalName == "blob");
+        blob.SetAttributeValue("length", damagedLength);
+        xml.Save(path);
+
+        Assert.Null(await _backup.LoadAsync(Document(), Ct));
+    }
+
+    [Fact]
+    public async Task A_backup_that_lacks_a_blob_is_ignored()
+    {
+        await _backup.SaveAsync(Document(), HistoryOf(Zip(("a.xml", "1"))), Ct);
+        var path = _backup.GetBackupPath(Document());
+        var xml = System.Xml.Linq.XDocument.Load(path);
+        xml.Descendants().First(e => e.Name.LocalName == "blob").Remove();
+        xml.Save(path);
+
+        Assert.Null(await _backup.LoadAsync(Document(), Ct));
+    }
+
+    [Fact]
+    public async Task Deleted_ids_survive_the_roundtrip()
+    {
+        var history = HistoryOf(Zip(("a.xml", "1")), Zip(("a.xml", "2")));
+        var deleted = history.Checkpoints[0].Id;
+        history.Remove(deleted);
+
+        await _backup.SaveAsync(Document(), history, Ct);
+
+        Assert.Equal([deleted], (await _backup.LoadAsync(Document(), Ct))!.DeletedIds);
+    }
+
     [Fact]
     public async Task Concurrent_saves_do_not_collide()
     {

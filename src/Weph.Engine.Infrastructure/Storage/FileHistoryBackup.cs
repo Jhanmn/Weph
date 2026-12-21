@@ -46,7 +46,7 @@ public sealed class FileHistoryBackup(WephStorageOptions options, HistoryXmlSeri
             await using var stream = File.OpenRead(path);
             return serializer.Deserialize(stream);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CorruptHistoryException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or WephException or OverflowException)
         {
             // The backup is a safety net; a damaged one must not keep the document from loading.
             return null;

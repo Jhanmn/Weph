@@ -99,6 +99,6 @@ internal sealed class FakeEmbedder : IHistoryEmbedder
             blobs.Add(hash, history.Blobs.Get(hash));
         }
 
-        return new CheckpointHistory([.. history.Checkpoints], history.HeadId, blobs);
+        return new CheckpointHistory([.. history.Checkpoints], history.HeadId, blobs, history.DeletedIds);
     }
 }

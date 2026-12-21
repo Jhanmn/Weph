@@ -8,11 +8,13 @@ namespace Weph.Engine.Domain.Checkpoints;
 /// which carries an older history (or none). The backup then knows checkpoints the file lost.
 /// Rules:
 /// <list type="bullet">
-/// <item>Checkpoints are united by id; nothing known to either side is dropped.</item>
-/// <item>The file decides the head when it knows every backed-up checkpoint (or more): it is the
-/// newer source, e.g. after work on another machine.</item>
-/// <item>The backup decides the head when the file lost checkpoints: its head is Weph's most
+/// <item>Checkpoints are united by id; only checkpoints deleted on either side are left out.</item>
+/// <item>The backup decides the head when the file merely lost checkpoints: its head is Weph's most
 /// recent knowledge.</item>
+/// <item>Otherwise the file decides the head: it is the newer source, e.g. after work on another
+/// machine.</item>
+/// <item>A head that was deleted on the other side gives way to the other side's head. If both
+/// heads were deleted, the chosen one is kept, because a history needs a head.</item>
 /// </list>
 /// </remarks>
 public static class HistoryMerge
@@ -28,17 +30,36 @@ public static class HistoryMerge
 
         var embeddedIds = embedded.Checkpoints.Select(c => c.Id).ToHashSet();
         var backupIds = backup.Checkpoints.Select(c => c.Id).ToHashSet();
-        var fileLostCheckpoints = !backupIds.IsSubsetOf(embeddedIds);
-        var fileHasNewCheckpoints = !embeddedIds.IsSubsetOf(backupIds);
+        var deleted = embedded.DeletedIds.Union(backup.DeletedIds).ToHashSet();
 
-        if (!fileLostCheckpoints)
+        var fileLostCheckpoints = backupIds.Any(id => !embeddedIds.Contains(id) && !deleted.Contains(id));
+        var fileHasNewCheckpoints = embeddedIds.Any(id => !backupIds.Contains(id) && !deleted.Contains(id));
+        var fileKnowsAllDeletions = deleted.SetEquals(embedded.DeletedIds);
+
+        var merged = !fileLostCheckpoints && fileKnowsAllDeletions
+            ? embedded
+            : Unite(embedded, backup, deleted, backupDecidesHead: fileLostCheckpoints && !fileHasNewCheckpoints);
+
+        var backupIsOutdated = merged.HeadId != backup.HeadId
+            || !backupIds.SetEquals(merged.Checkpoints.Select(c => c.Id))
+            || !merged.DeletedIds.SetEquals(backup.DeletedIds);
+
+        return new HistoryMergeResult(merged, merged.Checkpoints.Count(c => !embeddedIds.Contains(c.Id)), backupIsOutdated);
+    }
+
+    private static CheckpointHistory Unite(
+        CheckpointHistory embedded,
+        CheckpointHistory backup,
+        HashSet<CheckpointId> deleted,
+        bool backupDecidesHead)
+    {
+        var (head, otherHead) = backupDecidesHead
+            ? (backup.HeadId, embedded.HeadId)
+            : (embedded.HeadId, backup.HeadId);
+        if (head is { } id && deleted.Contains(id) && otherHead is { } other && !deleted.Contains(other))
         {
-            return new HistoryMergeResult(embedded, RecoveredCount: 0, BackupIsOutdated: fileHasNewCheckpoints || embedded.HeadId != backup.HeadId);
+            head = otherHead;
         }
-
-        var checkpoints = backup.Checkpoints
-            .Concat(embedded.Checkpoints.Where(c => !backupIds.Contains(c.Id)))
-            .ToList();
 
         var blobs = new BlobStore();
         foreach (var source in new[] { backup, embedded })
@@ -49,9 +70,14 @@ public static class HistoryMerge
             }
         }
 
-        var head = fileHasNewCheckpoints ? embedded.HeadId : backup.HeadId;
-        var merged = new CheckpointHistory(checkpoints, head, blobs);
-        return new HistoryMergeResult(merged, checkpoints.Count - embedded.Checkpoints.Count, BackupIsOutdated: fileHasNewCheckpoints);
+        var checkpoints = backup.Checkpoints.Concat(embedded.Checkpoints).DistinctBy(c => c.Id);
+        var merged = new CheckpointHistory(checkpoints, head, blobs, deleted);
+        foreach (var checkpoint in merged.Checkpoints.Where(c => deleted.Contains(c.Id) && c.Id != head).ToList())
+        {
+            merged.Remove(checkpoint.Id);
+        }
+
+        return merged;
     }
 }
 

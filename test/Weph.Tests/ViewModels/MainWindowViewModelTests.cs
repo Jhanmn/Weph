@@ -250,6 +250,27 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task A_stale_backup_is_reported_after_a_successful_commit()
+    {
+        Overview(Report, WorkingState.Modified, [Summaries.Checkpoint("v1", isHead: true)], [Summaries.Modified()]);
+        await SelectAsync(Report);
+        Assert.False(_viewModel.HasBackupError);
+        Assert.Empty(_viewModel.BackupErrorText);
+
+        var saved = Summaries.Checkpoint("v2", isHead: true);
+        _documents.CommitAsync(Report, "v2", Arg.Any<CancellationToken>()).Returns(saved);
+        _documents.GetOverviewAsync(Report, Arg.Any<CancellationToken>())
+            .Returns(Summaries.Overview(Report, WorkingState.Clean, [saved]) with { BackupError = "disk full" });
+        _viewModel.CommitMessage = "v2";
+        await _viewModel.CommitCommand.ExecuteAsync(null);
+
+        Assert.Empty(_viewModel.CommitMessage);
+        Assert.False(_viewModel.Notification?.IsError);
+        Assert.True(_viewModel.HasBackupError);
+        Assert.Contains("disk full", _viewModel.BackupErrorText);
+    }
+
+    [Fact]
     public async Task Refreshing_picks_up_that_the_document_was_opened_elsewhere()
     {
         Track(Report);

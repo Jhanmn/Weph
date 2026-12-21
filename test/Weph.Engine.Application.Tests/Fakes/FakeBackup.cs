@@ -8,6 +8,8 @@ internal sealed class FakeBackup : IHistoryBackup
 {
     private readonly Dictionary<string, CheckpointHistory> _stored = new(StringComparer.Ordinal);
 
+    public Exception? SaveFailure { get; set; }
+
     public int SaveCalls { get; private set; }
 
     public CheckpointHistory? Find(string documentPath) =>
@@ -21,6 +23,11 @@ internal sealed class FakeBackup : IHistoryBackup
     public Task SaveAsync(string documentPath, CheckpointHistory history, CancellationToken cancellationToken = default)
     {
         SaveCalls++;
+        if (SaveFailure is { } failure)
+        {
+            return Task.FromException(failure);
+        }
+
         _stored[documentPath] = Clone(history);
         return Task.CompletedTask;
     }
@@ -33,7 +40,7 @@ internal sealed class FakeBackup : IHistoryBackup
             blobs.Add(hash, history.Blobs.Get(hash));
         }
 
-        return new CheckpointHistory([.. history.Checkpoints], history.HeadId, blobs);
+        return new CheckpointHistory([.. history.Checkpoints], history.HeadId, blobs, history.DeletedIds);
     }
 }
 

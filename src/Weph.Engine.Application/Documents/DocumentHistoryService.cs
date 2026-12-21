@@ -15,14 +15,28 @@ public sealed class DocumentHistoryService(
     IHistoryBackup backup,
     IOpenDocumentDetector editors) : IDocumentHistoryService
 {
-    // Commits and restores rewrite the file; never let two of them interleave.
-    private readonly SemaphoreSlim _writeGate = new(1, 1);
+    // Loading may update the backup, so reads need the gate too: a read that started before a
+    // delete would otherwise write the deleted checkpoint back into the backup.
+    private readonly SemaphoreSlim _gate = new(1, 1);
 
     public async Task<DocumentOverview> GetOverviewAsync(string path, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var kind = DocumentKinds.FromPath(path);
 
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await ReadOverviewAsync(path, kind, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<DocumentOverview> ReadOverviewAsync(string path, DocumentKind kind, CancellationToken cancellationToken)
+    {
         if (!fileSystem.FileExists(path))
         {
             return Empty(path, kind, WorkingState.Missing, metadata: null, error: null) with { OpenIn = editors.FindEditor(path) };
@@ -62,6 +76,7 @@ public sealed class DocumentHistoryService(
             pending)
         {
             RecoveredCheckpointCount = document.RecoveredCount,
+            BackupError = document.BackupError,
             OpenIn = editors.FindEditor(path),
         };
     }
@@ -75,7 +90,7 @@ public sealed class DocumentHistoryService(
         }
 
         var kind = DocumentKinds.FromPath(path);
-        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var document = await LoadAsync(path, kind, cancellationToken).ConfigureAwait(false);
@@ -92,7 +107,7 @@ public sealed class DocumentHistoryService(
         }
         finally
         {
-            _writeGate.Release();
+            _gate.Release();
         }
     }
 
@@ -101,7 +116,7 @@ public sealed class DocumentHistoryService(
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var kind = DocumentKinds.FromPath(path);
 
-        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var document = await LoadAsync(path, kind, cancellationToken).ConfigureAwait(false);
@@ -128,7 +143,7 @@ public sealed class DocumentHistoryService(
         }
         finally
         {
-            _writeGate.Release();
+            _gate.Release();
         }
     }
 
@@ -148,7 +163,17 @@ public sealed class DocumentHistoryService(
             throw new WephException("Export to a different file. To bring a checkpoint back into this document, restore it.");
         }
 
-        var document = await LoadAsync(path, kind, cancellationToken).ConfigureAwait(false);
+        LoadedDocument document;
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            document = await LoadAsync(path, kind, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
         var checkpoint = document.History.Get(checkpointId);
         var content = snapshotter.Restore(checkpoint.Snapshot, document.History.Blobs);
         await fileSystem.WriteAllBytesAsync(destinationPath, content, cancellationToken).ConfigureAwait(false);
@@ -159,7 +184,7 @@ public sealed class DocumentHistoryService(
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var kind = DocumentKinds.FromPath(path);
 
-        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var document = await LoadAsync(path, kind, cancellationToken).ConfigureAwait(false);
@@ -168,10 +193,11 @@ public sealed class DocumentHistoryService(
         }
         finally
         {
-            _writeGate.Release();
+            _gate.Release();
         }
     }
 
+    /// <remarks>Callers must hold <see cref="_gate"/>.</remarks>
     private async Task<LoadedDocument> LoadAsync(string path, DocumentKind kind, CancellationToken cancellationToken)
     {
         if (!fileSystem.FileExists(path))
@@ -194,19 +220,36 @@ public sealed class DocumentHistoryService(
 
         // Another app may have saved over the embedded history; the backup fills the gaps.
         var merge = HistoryMerge.Merge(extracted.History, await backup.LoadAsync(path, cancellationToken).ConfigureAwait(false));
-        if (merge.BackupIsOutdated)
-        {
-            await backup.SaveAsync(path, merge.History, cancellationToken).ConfigureAwait(false);
-        }
+        var backupError = merge.BackupIsOutdated
+            ? await TryBackUpAsync(path, merge.History, cancellationToken).ConfigureAwait(false)
+            : null;
 
-        return new LoadedDocument(merge.History, extracted.Content, working, extracted.EmbeddedLength, merge.RecoveredCount);
+        return new LoadedDocument(merge.History, extracted.Content, working, extracted.EmbeddedLength, merge.RecoveredCount, backupError);
     }
 
+    /// <remarks>Callers must hold <see cref="_gate"/>.</remarks>
     private async Task WriteAsync(string path, DocumentKind kind, byte[] content, CheckpointHistory history, CancellationToken cancellationToken)
     {
         var embedded = embedder.Embed(content, kind, history);
         await fileSystem.WriteAllBytesAsync(path, embedded, cancellationToken).ConfigureAwait(false);
-        await backup.SaveAsync(path, history, cancellationToken).ConfigureAwait(false);
+
+        // The document is written, so the operation has succeeded: neither a failing backup nor a
+        // late cancellation may report otherwise. The next load notices a stale backup and retries.
+        await TryBackUpAsync(path, history, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    /// <returns>The reason the backup could not be written, or <c>null</c> on success.</returns>
+    private async Task<string?> TryBackUpAsync(string path, CheckpointHistory history, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await backup.SaveAsync(path, history, cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return exception.Message;
+        }
     }
 
     private static DocumentOverview Empty(string path, DocumentKind kind, WorkingState state, FileMetadata? metadata, string? error) =>
@@ -217,5 +260,6 @@ public sealed class DocumentHistoryService(
         byte[] Content,
         CapturedPackage Working,
         long EmbeddedLength,
-        int RecoveredCount);
+        int RecoveredCount,
+        string? BackupError);
 }

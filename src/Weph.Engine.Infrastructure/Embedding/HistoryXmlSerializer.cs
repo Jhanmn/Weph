@@ -45,6 +45,19 @@ public sealed class HistoryXmlSerializer
 
             writer.WriteEndElement();
 
+            if (history.DeletedIds.Count > 0)
+            {
+                writer.WriteStartElement("deleted", Namespace);
+                foreach (var id in history.DeletedIds.Select(d => d.ToString()).Order(StringComparer.Ordinal))
+                {
+                    writer.WriteStartElement("checkpoint", Namespace);
+                    writer.WriteAttributeString("id", id);
+                    writer.WriteEndElement();
+                }
+
+                writer.WriteEndElement();
+            }
+
             writer.WriteStartElement("blobs", Namespace);
             foreach (var hash in history.Blobs.Hashes.OrderBy(h => h.Value, StringComparer.Ordinal))
             {
@@ -100,7 +113,9 @@ public sealed class HistoryXmlSerializer
                 .ToList();
 
             var head = (string?)root.Attribute("head") is { } headValue ? CheckpointId.Parse(headValue) : (CheckpointId?)null;
-            return new CheckpointHistory(checkpoints, head, blobs);
+            var deleted = (root.Element(Ns + "deleted")?.Elements(Ns + "checkpoint") ?? [])
+                .Select(e => CheckpointId.Parse(Required(e, "id")));
+            return new CheckpointHistory(checkpoints, head, blobs, deleted);
         }
         catch (Exception exception) when (exception is FormatException or ArgumentException or InvalidDataException)
         {

@@ -1,4 +1,5 @@
 using Weph.Engine.Application.Ports;
+using Weph.Engine.Domain.Documents;
 
 namespace Weph.Engine.Infrastructure.Platform;
 
@@ -9,7 +10,7 @@ namespace Weph.Engine.Infrastructure.Platform;
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item>Microsoft Office: <c>~$</c> + name, with the first one or two characters dropped for longer names.</item>
+/// <item>Microsoft Office: <c>~$</c> + name, where Word drops the first one or two characters of longer names.</item>
 /// <item>LibreOffice / OpenOffice: <c>.~lock.</c> + name + <c>#</c>.</item>
 /// <item>WPS Office: <c>.~</c> + name without its first two characters (<c>~$</c> + name on Windows).</item>
 /// </list>
@@ -49,14 +50,15 @@ public sealed class LockFileDetector : IOpenDocumentDetector
         }
 
         yield return ("~$" + fileName, "Microsoft Office");
-        if (fileName.Length > 1)
+
+        // Only Word shortens the name. For the others these would match neighbours:
+        // the lock of Book1.xlsx is also "XBook1.xlsx" without its first character.
+        if (!DocumentKinds.IsSupported(fileName) || DocumentKinds.FromPath(fileName) != DocumentKind.Word)
         {
-            yield return ("~$" + fileName[1..], "Microsoft Office");
+            yield break;
         }
 
-        if (fileName.Length > 2)
-        {
-            yield return ("~$" + fileName[2..], "Microsoft Office");
-        }
+        yield return ("~$" + fileName[1..], "Microsoft Office");
+        yield return ("~$" + fileName[2..], "Microsoft Office");
     }
 }

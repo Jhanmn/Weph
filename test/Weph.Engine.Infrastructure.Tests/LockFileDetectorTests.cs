@@ -48,6 +48,18 @@ public sealed class LockFileDetectorTests : IDisposable
         Assert.Null(_detector.FindEditor(path));
     }
 
+    [Theory]
+    [InlineData("Book1.xlsx", "XBook1.xlsx", "MyBook1.xlsx")]
+    [InlineData("Deck.pptx", "XDeck.pptx", "MyDeck.pptx")]
+    public void An_open_document_does_not_mark_its_neighbours_as_open(string open, params string[] neighbours)
+    {
+        var path = Document(open);
+        Lock("~$" + open);
+
+        Assert.Equal("Microsoft Office", _detector.FindEditor(path));
+        Assert.All(neighbours, n => Assert.Null(_detector.FindEditor(Document(n))));
+    }
+
     [Fact]
     public void A_missing_document_can_still_be_open()
     {
