@@ -1,0 +1,62 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- "Warm parchment atelier lit by embers" — design tokens -->
+
+    <!-- Colors -->
+    <Color x:Key="ParchmentColor">#F7F7F4</Color>
+    <Color x:Key="BoneColor">#F2F1ED</Color>
+    <Color x:Key="LinenColor">#E6E5E0</Color>
+    <Color x:Key="StoneColor">#CDCDC9</Color>
+    <Color x:Key="MistColor">#A1A19F</Color>
+    <Color x:Key="DriftwoodColor">#84847E</Color>
+    <Color x:Key="AshColor">#7A7974</Color>
+    <Color x:Key="InkColor">#26251E</Color>
+    <Color x:Key="EmberColor">#F54E00</Color>
+    <Color x:Key="AmberColor">#C08532</Color>
+    <Color x:Key="ForestColor">#34785C</Color>
+    <Color x:Key="VerdantColor">#1F8A65</Color>
+    <Color x:Key="CrimsonColor">#CF2D56</Color>
+
+    <!-- Brushes -->
+    <SolidColorBrush x:Key="ParchmentBrush" Color="{StaticResource ParchmentColor}"/>
+    <SolidColorBrush x:Key="BoneBrush" Color="{StaticResource BoneColor}"/>
+    <SolidColorBrush x:Key="LinenBrush" Color="{StaticResource LinenColor}"/>
+    <SolidColorBrush x:Key="LinenHoverBrush" Color="#DCDBD5"/>
+    <SolidColorBrush x:Key="RowHoverBrush" Color="#ECEBE6"/>
+    <SolidColorBrush x:Key="StoneBrush" Color="{StaticResource StoneColor}"/>
+    <SolidColorBrush x:Key="MistBrush" Color="{StaticResource MistColor}"/>
+    <SolidColorBrush x:Key="DriftwoodBrush" Color="{StaticResource DriftwoodColor}"/>
+    <SolidColorBrush x:Key="AshBrush" Color="{StaticResource AshColor}"/>
+    <SolidColorBrush x:Key="InkBrush" Color="{StaticResource InkColor}"/>
+    <SolidColorBrush x:Key="InkHoverBrush" Color="#3A392F"/>
+    <SolidColorBrush x:Key="InkMutedBrush" Color="#9926251E"/>
+    <SolidColorBrush x:Key="EmberBrush" Color="{StaticResource EmberColor}"/>
+    <SolidColorBrush x:Key="AmberBrush" Color="{StaticResource AmberColor}"/>
+    <SolidColorBrush x:Key="ForestBrush" Color="{StaticResource ForestColor}"/>
+    <SolidColorBrush x:Key="VerdantBrush" Color="{StaticResource VerdantColor}"/>
+    <SolidColorBrush x:Key="CrimsonBrush" Color="{StaticResource CrimsonColor}"/>
+    <SolidColorBrush x:Key="TransparentBrush" Color="Transparent"/>
+
+    <!-- Hairlines: ink mixed into transparency, warm rather than grey -->
+    <SolidColorBrush x:Key="HairlineBrush" Color="#0D26251E"/>
+    <SolidColorBrush x:Key="HairlineStrongBrush" Color="#1A26251E"/>
+    <SolidColorBrush x:Key="FocusRingBrush" Color="#5926251E"/>
+
+    <!-- The only cool tone: text selection -->
+    <SolidColorBrush x:Key="SelectionBrush" Color="#8BC4F8"/>
+
+    <!-- Elevation: hairline + soft warm paper shadows. Never glows. -->
+    <BoxShadows x:Key="CardShadow">0 1 2 0 #0A000000, 0 14 32 -18 #1F000000</BoxShadows>
+    <BoxShadows x:Key="ModalShadow">0 0 0 1 #1A26251E, 0 18 36 -18 #47000000</BoxShadows>
+    <BoxShadows x:Key="PopoverShadow">0 28 70 0 #24000000, 0 14 32 0 #1A000000, 0 0 0 1 #1A26251E</BoxShadows>
+
+    <!-- Radii: sharp paper-cut geometry -->
+    <CornerRadius x:Key="CardRadius">4</CornerRadius>
+    <CornerRadius x:Key="ControlRadius">4</CornerRadius>
+    <CornerRadius x:Key="ModalRadius">8</CornerRadius>
+
+    <!-- Typography -->
+    <FontFamily x:Key="UiFont">fonts:Inter#Inter</FontFamily>
+    <FontFamily x:Key="SerifFont">avares://Weph/Assets/Fonts#EB Garamond</FontFamily>
+    <FontFamily x:Key="MonoFont">avares://Weph/Assets/Fonts#JetBrains Mono</FontFamily>
+</ResourceDictionary>

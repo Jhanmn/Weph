@@ -1,1 +1,22 @@
-<Solution />
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Weph.Engine.Domain/Weph.Engine.Domain.csproj" />
+    <Project Path="src/Weph.Engine.Application/Weph.Engine.Application.csproj" />
+    <Project Path="src/Weph.Engine.Infrastructure/Weph.Engine.Infrastructure.csproj" />
+    <Project Path="src/Weph.Engine/Weph.Engine.csproj" />
+    <Project Path="src/Weph/Weph.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Weph.Engine.TestSupport/Weph.Engine.TestSupport.csproj" />
+    <Project Path="test/Weph.Engine.Domain.Tests/Weph.Engine.Domain.Tests.csproj" />
+    <Project Path="test/Weph.Engine.Application.Tests/Weph.Engine.Application.Tests.csproj" />
+    <Project Path="test/Weph.Engine.Infrastructure.Tests/Weph.Engine.Infrastructure.Tests.csproj" />
+    <Project Path="test/Weph.Engine.Tests/Weph.Engine.Tests.csproj" />
+    <Project Path="test/Weph.Tests/Weph.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+  </Folder>
+</Solution>

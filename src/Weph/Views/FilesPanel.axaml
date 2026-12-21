@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Weph.ViewModels"
+             xmlns:controls="using:Weph.Controls"
+             x:Class="Weph.Views.FilesPanel"
+             x:DataType="vm:MainWindowViewModel">
+    <UserControl.Styles>
+        <Style Selector="ListBoxItem Button.remove">
+            <Setter Property="Opacity" Value="0"/>
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Button.remove, ListBoxItem:selected Button.remove">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="ListBoxItem:selected Border.tile">
+            <Setter Property="Background" Value="{StaticResource ParchmentBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Classes="card" Padding="12,16">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="8,0,8,10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="eyebrow" Text="TRACKED FILES"/>
+                    <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Files.Count}"/>
+                </Grid>
+                <Border Classes="rule"/>
+            </StackPanel>
+
+            <Panel>
+                <ListBox Theme="{StaticResource PlainListBox}"
+                         ItemsSource="{Binding Files}"
+                         SelectedItem="{Binding SelectedFile}"
+                         IsVisible="{Binding HasFiles}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="vm:TrackedFileViewModel">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <Border Classes="tile" Width="32" Height="32" Margin="0,0,12,0">
+                                    <TextBlock Text="{Binding KindGlyph}" FontWeight="Medium" FontSize="13" LetterSpacing="0"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                    <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}"/>
+                                    <TextBlock Classes="helper" Classes.changed="{Binding IsModified}" Classes.problem="{Binding IsProblem}"
+                                               Text="{Binding Summary}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <Button Grid.Column="2" Classes="remove" Theme="{StaticResource GhostIconButton}"
+                                        Width="24" Height="24" Padding="5" Margin="8,0,0,0"
+                                        Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).UntrackCommand}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip.Tip="Stop tracking (the history stays in the file)">
+                                    <controls:LineIcon Data="{StaticResource IconClose}" Width="14" Height="14"/>
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- Empty state -->
+                <StackPanel IsVisible="{Binding !HasFiles}" VerticalAlignment="Center" Spacing="8" Margin="12,0">
+                    <controls:LineIcon Classes="muted" Data="{StaticResource IconFile}" Width="22" Height="22" Margin="0,0,0,6"/>
+                    <TextBlock Text="No documents yet" HorizontalAlignment="Center" FontWeight="Medium"/>
+                    <TextBlock Classes="prose" FontSize="16" TextAlignment="Center"
+                               Text="Drop Word, Excel or PowerPoint files here, or use “Track document”."/>
+                </StackPanel>
+            </Panel>
+        </DockPanel>
+    </Border>
+</UserControl>

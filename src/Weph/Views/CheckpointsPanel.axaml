@@ -1,0 +1,164 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Weph.ViewModels"
+             xmlns:controls="using:Weph.Controls"
+             x:Class="Weph.Views.CheckpointsPanel"
+             x:DataType="vm:MainWindowViewModel">
+    <UserControl.Resources>
+        <!-- Timeline rows touch each other so the rail reads as one continuous line. -->
+        <ControlTheme x:Key="TimelineRow" TargetType="ListBoxItem" BasedOn="{StaticResource ListRow}">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+        </ControlTheme>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="ListBoxItem:selected Ellipse.node">
+            <Setter Property="Fill" Value="{StaticResource LinenBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Classes="card" Padding="24,20">
+        <Panel>
+            <!-- Nothing selected -->
+            <StackPanel IsVisible="{Binding !HasSelectedFile}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Spacing="10" MaxWidth="380">
+                <TextBlock Classes="eyebrow" Text="WEPH" HorizontalAlignment="Center"/>
+                <TextBlock Classes="heading" Text="History lives inside the file" TextAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock Classes="prose" TextAlignment="Center"
+                           Text="Every checkpoint is tucked away in the document itself. Send it, copy it, sync it — its past travels with it."/>
+            </StackPanel>
+
+            <DockPanel IsVisible="{Binding HasSelectedFile}">
+                <!-- File header -->
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,20">
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="eyebrow" Text="CHECKPOINTS"/>
+                        <TextBlock Classes="heading" Text="{Binding SelectedFile.FileName, FallbackValue=''}"
+                                   TextTrimming="CharacterEllipsis" Margin="0,4,0,2"/>
+                        <TextBlock Classes="mono" Text="{Binding SelectedFile.Folder, FallbackValue=''}"
+                                   TextTrimming="PathSegmentEllipsis"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="mono" VerticalAlignment="Top" Margin="16,2,0,0"
+                               Classes.changed="{Binding IsModified}" Classes.clean="{Binding IsClean}" Classes.problem="{Binding IsProblem}"
+                               Text="{Binding StateLabel}"/>
+                </Grid>
+
+                <!-- Commit composer -->
+                <Border DockPanel.Dock="Top" Classes="modal" Margin="0,0,0,20" IsVisible="{Binding CanCommitState}">
+                    <StackPanel Spacing="12">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="title" Text="Uncommitted changes"/>
+                            <TextBlock Classes="helper" Text="{Binding PendingSummary}" TextWrapping="Wrap"/>
+                        </StackPanel>
+
+                        <ItemsControl ItemsSource="{Binding PendingChanges}" IsVisible="{Binding HasPendingChanges}" MaxHeight="90">
+                            <ItemsControl.Template>
+                                <ControlTemplate>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter/>
+                                    </ScrollViewer>
+                                </ControlTemplate>
+                            </ItemsControl.Template>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:PartChangeViewModel">
+                                    <Grid ColumnDefinitions="72,*,Auto" Margin="0,1">
+                                        <TextBlock Classes="mono" Text="{Binding KindLabel}"/>
+                                        <TextBlock Grid.Column="1" FontSize="13" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Description}"/>
+                                            <Run Text="{Binding Path}" Foreground="{StaticResource MistBrush}" FontFamily="{StaticResource MonoFont}" FontSize="12"/>
+                                        </TextBlock>
+                                        <TextBlock Grid.Column="2" Classes="mono" Text="{Binding SizeDelta}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Grid ColumnDefinitions="*,8,Auto">
+                            <TextBox Classes="field"
+                                     Text="{Binding CommitMessage}"
+                                     PlaceholderText="Describe this checkpoint — e.g. “Draft sent to legal”"
+                                     MaxLength="500">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding CommitCommand}"/>
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                            <Button Grid.Column="2" Theme="{StaticResource PrimaryButton}" Command="{Binding CommitCommand}"
+                                    ToolTip.Tip="Save the current file content as a checkpoint inside the file">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <controls:LineIcon Data="{StaticResource IconCommit}" Width="14" Height="14"/>
+                                    <TextBlock Text="Commit checkpoint"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Problems (missing / unreadable) -->
+                <Border DockPanel.Dock="Top" Classes="field" Margin="0,0,0,20" IsVisible="{Binding IsProblem}">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="eyebrow problem" Text="PROBLEM"/>
+                        <TextBlock TextWrapping="Wrap"
+                                   Text="{Binding OverviewError, FallbackValue='The file cannot be found. Was it moved or renamed?', TargetNullValue='The file cannot be found. Was it moved or renamed?'}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Timeline header -->
+                <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,6">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="eyebrow" Text="TIMELINE"/>
+                        <TextBlock Grid.Column="1" Classes="mono" Text="{Binding CheckpointCountLabel}"/>
+                    </Grid>
+                    <Border Classes="rule"/>
+                </StackPanel>
+
+                <Panel>
+                    <ListBox Theme="{StaticResource PlainListBox}"
+                             ItemContainerTheme="{StaticResource TimelineRow}"
+                             ItemsSource="{Binding Checkpoints}"
+                             SelectedItem="{Binding SelectedCheckpoint}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="vm:CheckpointViewModel">
+                                <Grid ColumnDefinitions="32,*">
+                                    <!-- Rail + node -->
+                                    <Grid RowDefinitions="19,*">
+                                        <Rectangle Width="1" Fill="{StaticResource StoneBrush}" HorizontalAlignment="Center"
+                                                   IsVisible="{Binding !IsNewest}"/>
+                                        <Rectangle Grid.Row="1" Width="1" Fill="{StaticResource StoneBrush}" HorizontalAlignment="Center"
+                                                   IsVisible="{Binding !IsOldest}"/>
+                                        <Panel Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,14,0,0">
+                                            <Ellipse Classes="node" Width="10" Height="10" Fill="{StaticResource BoneBrush}"
+                                                     Stroke="{StaticResource AshBrush}" StrokeThickness="1.25"
+                                                     IsVisible="{Binding !IsHead}"/>
+                                            <Ellipse Width="10" Height="10" Fill="{StaticResource InkBrush}" IsVisible="{Binding IsHead}"/>
+                                        </Panel>
+                                    </Grid>
+
+                                    <StackPanel Grid.Column="1" Spacing="2" Margin="0,8,12,10">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="1" Classes="eyebrow accent" Text="CURRENT" Margin="12,0,0,0"
+                                                       IsVisible="{Binding IsHead}"/>
+                                        </Grid>
+                                        <TextBlock Classes="helper" Text="{Binding Byline}"/>
+                                        <TextBlock Classes="mono" FontSize="11" Foreground="{StaticResource MistBrush}">
+                                            <Run Text="{Binding ShortId}"/>
+                                            <Run Text=" · "/>
+                                            <Run Text="{Binding ChangeSummary}"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel IsVisible="{Binding HasNoCheckpoints}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                Spacing="6" MaxWidth="320">
+                        <TextBlock Classes="heading-sm" Text="No checkpoints yet" HorizontalAlignment="Center"/>
+                        <TextBlock Classes="prose" TextAlignment="Center"
+                                   Text="Describe the current state above and commit your first checkpoint."/>
+                    </StackPanel>
+                </Panel>
+            </DockPanel>
+        </Panel>
+    </Border>
+</UserControl>

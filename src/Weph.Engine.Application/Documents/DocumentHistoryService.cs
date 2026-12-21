@@ -1,0 +1,200 @@
+using Weph.Engine.Application.Ports;
+using Weph.Engine.Domain.Checkpoints;
+using Weph.Engine.Domain.Documents;
+using Weph.Engine.Domain.Exceptions;
+using Weph.Engine.Domain.Packages;
+
+namespace Weph.Engine.Application.Documents;
+
+public sealed class DocumentHistoryService(
+    IFileSystem fileSystem,
+    IHistoryEmbedder embedder,
+    IPackageSnapshotter snapshotter,
+    IClock clock,
+    IUserIdentity identity) : IDocumentHistoryService
+{
+    // Commits and restores rewrite the file; never let two of them interleave.
+    private readonly SemaphoreSlim _writeGate = new(1, 1);
+
+    public async Task<DocumentOverview> GetOverviewAsync(string path, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var kind = DocumentKinds.FromPath(path);
+
+        if (!fileSystem.FileExists(path))
+        {
+            return Empty(path, kind, WorkingState.Missing, metadata: null, error: null);
+        }
+
+        var metadata = fileSystem.GetMetadata(path);
+        LoadedDocument document;
+        try
+        {
+            document = await LoadAsync(path, kind, cancellationToken).ConfigureAwait(false);
+        }
+        catch (WephException exception)
+        {
+            return Empty(path, kind, WorkingState.Unreadable, metadata, exception.Message);
+        }
+
+        var history = document.History;
+        var head = history.Head;
+        var state = head is null
+            ? WorkingState.Untracked
+            : head.Snapshot.HasSameContentAs(document.Working.Snapshot) ? WorkingState.Clean : WorkingState.Modified;
+
+        var pending = state == WorkingState.Clean
+            ? []
+            : SnapshotComparer.Compare(head?.Snapshot, document.Working.Snapshot);
+
+        return new DocumentOverview(
+            path,
+            kind,
+            state,
+            metadata.Length,
+            metadata.LastWriteTime,
+            document.EmbeddedLength,
+            history.Blobs.TotalLength,
+            history.Blobs.Count,
+            [.. history.Checkpoints.Select(c => CheckpointSummary.From(history, c)).Reverse()],
+            pending);
+    }
+
+    public async Task<CheckpointSummary> CommitAsync(string path, string message, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            throw new WephException("Please describe the checkpoint.");
+        }
+
+        var kind = DocumentKinds.FromPath(path);
+        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var document = await LoadAsync(path, kind, cancellationToken).ConfigureAwait(false);
+            var history = document.History;
+            var checkpoint = history.Commit(
+                document.Working.Snapshot,
+                document.Working.Content,
+                message,
+                identity.UserName,
+                clock.Now);
+
+            var embedded = embedder.Embed(document.Content, kind, history);
+            await fileSystem.WriteAllBytesAsync(path, embedded, cancellationToken).ConfigureAwait(false);
+            return CheckpointSummary.From(history, checkpoint);
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+    }
+
+    public async Task<RestoreResult> RestoreAsync(string path, CheckpointId checkpointId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var kind = DocumentKinds.FromPath(path);
+
+        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var document = await LoadAsync(path, kind, cancellationToken).ConfigureAwait(false);
+            var history = document.History;
+            var target = history.Get(checkpointId);
+
+            CheckpointSummary? safety = null;
+            if (history.Head is not { } head || !head.Snapshot.HasSameContentAs(document.Working.Snapshot))
+            {
+                var safetyCheckpoint = history.Commit(
+                    document.Working.Snapshot,
+                    document.Working.Content,
+                    $"Unsaved changes before restoring “{target.Message}”",
+                    identity.UserName,
+                    clock.Now);
+                safety = CheckpointSummary.From(history, safetyCheckpoint);
+            }
+
+            history.MoveHead(target.Id);
+            var restored = snapshotter.Restore(target.Snapshot, history.Blobs);
+            var embedded = embedder.Embed(restored, kind, history);
+            await fileSystem.WriteAllBytesAsync(path, embedded, cancellationToken).ConfigureAwait(false);
+
+            return new RestoreResult(CheckpointSummary.From(history, target), safety);
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+    }
+
+    public async Task ExportAsync(string path, CheckpointId checkpointId, string destinationPath, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
+
+        var kind = DocumentKinds.FromPath(path);
+        if (DocumentKinds.FromPath(destinationPath) != kind)
+        {
+            throw new WephException($"A {kind} checkpoint must be exported as a {kind} document.");
+        }
+
+        if (DocumentPath.AreSame(path, destinationPath))
+        {
+            throw new WephException("Export to a different file. To bring a checkpoint back into this document, restore it.");
+        }
+
+        var document = await LoadAsync(path, kind, cancellationToken).ConfigureAwait(false);
+        var checkpoint = document.History.Get(checkpointId);
+        var content = snapshotter.Restore(checkpoint.Snapshot, document.History.Blobs);
+        await fileSystem.WriteAllBytesAsync(destinationPath, content, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task DeleteAsync(string path, CheckpointId checkpointId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var kind = DocumentKinds.FromPath(path);
+
+        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var document = await LoadAsync(path, kind, cancellationToken).ConfigureAwait(false);
+            document.History.Remove(checkpointId);
+            var embedded = embedder.Embed(document.Content, kind, document.History);
+            await fileSystem.WriteAllBytesAsync(path, embedded, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+    }
+
+    private async Task<LoadedDocument> LoadAsync(string path, DocumentKind kind, CancellationToken cancellationToken)
+    {
+        if (!fileSystem.FileExists(path))
+        {
+            throw new DocumentNotFoundException(path);
+        }
+
+        var bytes = await fileSystem.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var extracted = embedder.Extract(bytes, kind);
+            var working = snapshotter.Capture(extracted.Content);
+            return new LoadedDocument(extracted.History, extracted.Content, working, extracted.EmbeddedLength);
+        }
+        catch (Exception exception) when (exception is not WephException and not OperationCanceledException)
+        {
+            throw new InvalidDocumentException(path, exception);
+        }
+    }
+
+    private static DocumentOverview Empty(string path, DocumentKind kind, WorkingState state, FileMetadata? metadata, string? error) =>
+        new(path, kind, state, metadata?.Length ?? 0, metadata?.LastWriteTime, 0, 0, 0, [], [], error);
+
+    private sealed record LoadedDocument(
+        CheckpointHistory History,
+        byte[] Content,
+        CapturedPackage Working,
+        long EmbeddedLength);
+}

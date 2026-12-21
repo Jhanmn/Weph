@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!-- Shared helpers for tests: builds real Office documents with the Open XML SDK. -->
+    <PropertyGroup>
+        <IsTestProject>false</IsTestProject>
+        <OutputType>Library</OutputType>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="DocumentFormat.OpenXml"/>
+        <PackageReference Remove="Microsoft.NET.Test.Sdk"/>
+        <PackageReference Remove="xunit.v3"/>
+        <PackageReference Remove="xunit.runner.visualstudio"/>
+        <PackageReference Remove="NSubstitute"/>
+        <Using Remove="Xunit"/>
+        <Using Remove="NSubstitute"/>
+    </ItemGroup>
+</Project>

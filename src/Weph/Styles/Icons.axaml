@@ -1,0 +1,20 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Line-art glyphs on a 24-unit grid, drawn with a 1.5px stroke. -->
+    <StreamGeometry x:Key="IconPlus">M12 5 L12 19 M5 12 L19 12</StreamGeometry>
+    <StreamGeometry x:Key="IconRefresh">M20 12 A8 8 0 1 1 17.66 6.34 M20 3.5 L20 8.5 L15 8.5</StreamGeometry>
+    <StreamGeometry x:Key="IconFolder">M3 7 A2 2 0 0 1 5 5 L9 5 L11 7 L19 7 A2 2 0 0 1 21 9 L21 17 A2 2 0 0 1 19 19 L5 19 A2 2 0 0 1 3 17 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconOpen">M14 4 L20 4 L20 10 M20 4 L11 13 M18 14 L18 19 A1 1 0 0 1 17 20 L5 20 A1 1 0 0 1 4 19 L4 7 A1 1 0 0 1 5 6 L10 6</StreamGeometry>
+    <StreamGeometry x:Key="IconClose">M6 6 L18 18 M18 6 L6 18</StreamGeometry>
+    <StreamGeometry x:Key="IconRestore">M4 12 A8 8 0 1 0 6.34 6.34 M4 3.5 L4 8.5 L9 8.5</StreamGeometry>
+    <StreamGeometry x:Key="IconExport">M12 4 L12 15 M7 10 L12 15 L17 10 M5 20 L19 20</StreamGeometry>
+    <StreamGeometry x:Key="IconTrash">M4 7 L20 7 M9 7 L9 4 L15 4 L15 7 M6 7 L7 20 L17 20 L18 7</StreamGeometry>
+    <StreamGeometry x:Key="IconCheck">M5 12 L10 17 L19 7</StreamGeometry>
+    <StreamGeometry x:Key="IconAlert">M12 3 L22 20 L2 20 Z M12 10 L12 14 M12 17 L12 17.5</StreamGeometry>
+    <StreamGeometry x:Key="IconCommit">M8.5 12 A3.5 3.5 0 1 0 15.5 12 A3.5 3.5 0 1 0 8.5 12 Z M2 12 L8.5 12 M15.5 12 L22 12</StreamGeometry>
+    <StreamGeometry x:Key="IconFile">M7 3 L14 3 L19 8 L19 21 L7 21 Z M14 3 L14 8 L19 8</StreamGeometry>
+    <StreamGeometry x:Key="IconLayers">M12 3 L21 8 L12 13 L3 8 Z M3 12.5 L12 17.5 L21 12.5 M3 17 L12 22 L21 17</StreamGeometry>
+    <StreamGeometry x:Key="IconMinimize">M6 12 L18 12</StreamGeometry>
+    <StreamGeometry x:Key="IconMaximize">M6 6 L18 6 L18 18 L6 18 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconRestoreWindow">M6 9 L15 9 L15 18 L6 18 Z M9 9 L9 6 L18 6 L18 15 L15 15</StreamGeometry>
+</ResourceDictionary>

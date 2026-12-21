@@ -1,0 +1,190 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Weph.ViewModels"
+             xmlns:controls="using:Weph.Controls"
+             x:Class="Weph.Views.DetailsPanel"
+             x:DataType="vm:MainWindowViewModel">
+    <UserControl.Styles>
+        <Style Selector="Grid.facts > TextBlock.label">
+            <Setter Property="Margin" Value="0,0,16,8"/>
+        </Style>
+        <Style Selector="Grid.facts > TextBlock.value, Grid.facts > SelectableTextBlock">
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style Selector="TextBlock.change-added">
+            <Setter Property="Foreground" Value="{StaticResource VerdantBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.change-removed">
+            <Setter Property="Foreground" Value="{StaticResource CrimsonBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Classes="card" Padding="0">
+        <Panel>
+            <StackPanel IsVisible="{Binding !HasSelectedFile}" VerticalAlignment="Center" Margin="24" Spacing="6">
+                <TextBlock Classes="eyebrow" Text="DETAILS" HorizontalAlignment="Center"/>
+                <TextBlock Classes="prose" TextAlignment="Center"
+                           Text="Select a document to see its history and details."/>
+            </StackPanel>
+
+            <ScrollViewer IsVisible="{Binding HasSelectedFile}" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="20" Spacing="14">
+                    <!-- Document -->
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="eyebrow" Text="DOCUMENT"/>
+                        <Border Classes="rule"/>
+                    </StackPanel>
+
+                    <Grid Classes="facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                        <TextBlock Grid.Row="0" Classes="label" Text="Type"/>
+                        <TextBlock Grid.Row="0" Grid.Column="1" Classes="value" Text="{Binding KindName}"/>
+                        <TextBlock Grid.Row="1" Classes="label" Text="Status"/>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Classes="value"
+                                   Classes.changed="{Binding IsModified}" Classes.clean="{Binding IsClean}" Classes.problem="{Binding IsProblem}"
+                                   Text="{Binding StateLabel}"/>
+                        <TextBlock Grid.Row="2" Classes="label" Text="File size"/>
+                        <TextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding FileSize}"/>
+                        <TextBlock Grid.Row="3" Classes="label" Text="Modified"/>
+                        <TextBlock Grid.Row="3" Grid.Column="1" Classes="value" Text="{Binding LastModified}"/>
+                        <TextBlock Grid.Row="4" Classes="label" Text="History"/>
+                        <TextBlock Grid.Row="4" Grid.Column="1" Classes="value" Text="{Binding CheckpointCountLabel}"/>
+                        <TextBlock Grid.Row="5" Classes="label" Text="Embedded"/>
+                        <TextBlock Grid.Row="5" Grid.Column="1" Classes="value" Text="{Binding HistorySize}"
+                                   ToolTip.Tip="Size of the hidden history part inside the file"/>
+                        <TextBlock Grid.Row="6" Classes="label" Text="Stored"/>
+                        <TextBlock Grid.Row="6" Grid.Column="1" Classes="value" Text="{Binding StoredContent}"
+                                   ToolTip.Tip="Unique package parts kept for all checkpoints (shared parts are stored once)"/>
+                    </Grid>
+
+                    <Border Classes="field">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Classes="mono" Text="$" Margin="0,0,8,0"/>
+                            <SelectableTextBlock Grid.Column="1" Classes="mono" Foreground="{StaticResource InkBrush}" TextWrapping="Wrap"
+                                                 Text="{Binding SelectedFile.Path, FallbackValue=''}"/>
+                        </Grid>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Theme="{StaticResource PrimaryButton}" Command="{Binding OpenFileCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <controls:LineIcon Data="{StaticResource IconOpen}" Width="14" Height="14"/>
+                                <TextBlock Text="Open"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Theme="{StaticResource SecondaryButton}" Command="{Binding OpenFolderCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <controls:LineIcon Data="{StaticResource IconFolder}" Width="14" Height="14"/>
+                                <TextBlock Text="Show folder"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Checkpoint -->
+                    <StackPanel Spacing="10" Margin="0,14,0,0">
+                        <TextBlock Classes="eyebrow" Text="CHECKPOINT"/>
+                        <Border Classes="rule"/>
+                    </StackPanel>
+
+                    <TextBlock Classes="prose" FontSize="16" IsVisible="{Binding !HasSelectedCheckpoint}"
+                               Text="Select a checkpoint in the timeline to see what changed, restore it or export a copy."/>
+
+                    <StackPanel Spacing="14" IsVisible="{Binding HasSelectedCheckpoint}">
+                        <StackPanel Spacing="4">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="serif-title" TextWrapping="Wrap"
+                                           Text="{Binding SelectedCheckpoint.Title, FallbackValue=''}"/>
+                                <TextBlock Grid.Column="1" Classes="eyebrow accent" Text="CURRENT" Margin="12,4,0,0"
+                                           IsVisible="{Binding SelectedCheckpoint.IsHead, FallbackValue=False}"/>
+                            </Grid>
+                            <TextBlock Classes="prose" FontSize="16"
+                                       IsVisible="{Binding SelectedCheckpoint.HasLongMessage, FallbackValue=False}"
+                                       Text="{Binding SelectedCheckpoint.Message, FallbackValue=''}"/>
+                        </StackPanel>
+
+                        <Grid Classes="facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                            <TextBlock Grid.Row="0" Classes="label" Text="Author"/>
+                            <TextBlock Grid.Row="0" Grid.Column="1" Classes="value" Text="{Binding SelectedCheckpoint.Author, FallbackValue=''}"/>
+                            <TextBlock Grid.Row="1" Classes="label" Text="Created"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding SelectedCheckpoint.Timestamp, FallbackValue=''}"/>
+                            <TextBlock Grid.Row="2" Classes="label" Text="Content"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" Classes="value">
+                                <Run Text="{Binding SelectedCheckpoint.ContentSize, FallbackValue=''}"/>
+                                <Run Text=" · "/>
+                                <Run Text="{Binding SelectedCheckpoint.PartCount, FallbackValue=0}"/>
+                                <Run Text=" parts"/>
+                            </TextBlock>
+                            <TextBlock Grid.Row="3" Classes="label" Text="ID"/>
+                            <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="mono" TextWrapping="Wrap"
+                                                 Text="{Binding SelectedCheckpoint.FullId, FallbackValue=''}"/>
+                        </Grid>
+
+                        <!-- Actions: one filled dark + one filled light; delete is a quiet text action -->
+                        <Grid ColumnDefinitions="Auto,8,Auto,*,Auto" IsVisible="{Binding !IsConfirming}">
+                            <Button Theme="{StaticResource PrimaryButton}" Command="{Binding RequestRestoreCommand}"
+                                    ToolTip.Tip="Make this checkpoint the file's content again">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <controls:LineIcon Data="{StaticResource IconRestore}" Width="14" Height="14"/>
+                                    <TextBlock Text="Restore"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="2" Theme="{StaticResource SecondaryButton}" Command="{Binding ExportCommand}"
+                                    ToolTip.Tip="Save this version as a separate file">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <controls:LineIcon Data="{StaticResource IconExport}" Width="14" Height="14"/>
+                                    <TextBlock Text="Export copy"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="4" Theme="{StaticResource GhostButton}" Command="{Binding RequestDeleteCommand}"
+                                    ToolTip.Tip="Delete this checkpoint">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <controls:LineIcon Data="{StaticResource IconTrash}" Width="14" Height="14"/>
+                                    <TextBlock Text="Delete"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <Border Classes="modal" IsVisible="{Binding IsConfirming}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="title" Text="{Binding ConfirmationTitle}"/>
+                                <TextBlock Classes="prose" FontSize="16" Text="{Binding ConfirmationText}"/>
+                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
+                                    <Button Theme="{StaticResource SecondaryButton}" Content="Cancel"
+                                            Command="{Binding CancelConfirmationCommand}"/>
+                                    <Button Theme="{StaticResource PrimaryButton}" Content="{Binding ConfirmationAction}"
+                                            Command="{Binding ConfirmCommand}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Changes vs parent -->
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="label" Text="Changes from the previous checkpoint"/>
+                                <TextBlock Grid.Column="1" Classes="mono" FontSize="11" Text="{Binding SelectedCheckpoint.ChangeSummary, FallbackValue=''}"/>
+                            </Grid>
+                            <Border Classes="rule"/>
+                            <ItemsControl ItemsSource="{Binding SelectedCheckpoint.Changes, FallbackValue={x:Null}}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="vm:PartChangeViewModel">
+                                        <Border BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                                            <Grid ColumnDefinitions="68,*,Auto">
+                                                <TextBlock Classes="mono" Text="{Binding KindLabel}"
+                                                           Classes.change-added="{Binding IsAdded}" Classes.change-removed="{Binding IsRemoved}"/>
+                                                <StackPanel Grid.Column="1" Spacing="0">
+                                                    <TextBlock FontSize="13" Text="{Binding Description}" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Classes="mono" FontSize="11" Foreground="{StaticResource MistBrush}"
+                                                               Text="{Binding Path}" TextTrimming="PathSegmentEllipsis"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="2" Classes="mono" Margin="8,0,0,0" Text="{Binding SizeDelta}"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Panel>
+    </Border>
+</UserControl>

@@ -1,0 +1,25 @@
+using Weph.Engine.Domain.Documents;
+using Weph.Engine.Domain.Packages;
+
+namespace Weph.Engine.Application.Documents;
+
+/// <summary>Everything the UI needs to show about one document.</summary>
+public sealed record DocumentOverview(
+    string Path,
+    DocumentKind Kind,
+    WorkingState State,
+    long FileLength,
+    DateTimeOffset? LastModified,
+    long EmbeddedHistoryLength,
+    long StoredContentLength,
+    int StoredBlobCount,
+    IReadOnlyList<CheckpointSummary> Checkpoints,
+    IReadOnlyList<PartChange> PendingChanges,
+    string? ErrorMessage = null)
+{
+    public string FileName => System.IO.Path.GetFileName(Path);
+
+    public CheckpointSummary? Head => Checkpoints.FirstOrDefault(c => c.IsHead);
+
+    public bool CanCommit => State is WorkingState.Untracked or WorkingState.Modified;
+}

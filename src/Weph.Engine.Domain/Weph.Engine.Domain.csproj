@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Weph.Engine.Domain</RootNamespace>
+    </PropertyGroup>
+    <!-- Innermost onion layer: no project or package references allowed. -->
+</Project>

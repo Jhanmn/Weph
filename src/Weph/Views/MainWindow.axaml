@@ -1,0 +1,121 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:Weph.ViewModels"
+        xmlns:views="using:Weph.Views"
+        xmlns:controls="using:Weph.Controls"
+        xmlns:chrome="using:Avalonia.Controls.Chrome"
+        mc:Ignorable="d" d:DesignWidth="1360" d:DesignHeight="840"
+        x:Class="Weph.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Weph — Word, Excel &amp; PowerPoint History"
+        Width="1360" Height="840" MinWidth="1040" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource ParchmentBrush}"
+        Foreground="{StaticResource InkBrush}"
+        FontFamily="{StaticResource UiFont}"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="52"
+        DragDrop.AllowDrop="True">
+
+    <Grid>
+        <Grid RowDefinitions="52,*">
+            <!-- Title bar: the app header doubles as the window's draggable caption -->
+            <Border x:Name="TitleBar" Background="{StaticResource ParchmentBrush}"
+                    BorderBrush="{StaticResource HairlineStrongBrush}" BorderThickness="0,0,0,1"
+                    chrome:WindowDecorationProperties.ElementRole="TitleBar">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="24,0,10,0">
+                    <!-- Room for the native traffic lights on macOS -->
+                    <Panel x:Name="MacCaptionSpacer" Width="64" IsVisible="False"/>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center"
+                                IsHitTestVisible="False">
+                        <Border Width="24" Height="24" CornerRadius="{StaticResource ControlRadius}" Background="{StaticResource InkBrush}">
+                            <controls:LineIcon Data="{StaticResource IconLayers}" Stroke="{StaticResource ParchmentBrush}" Width="14" Height="14"/>
+                        </Border>
+                        <TextBlock Text="Weph" FontSize="14" FontWeight="Medium" VerticalAlignment="Center"/>
+                        <TextBlock Classes="mono" Text="word · excel · powerpoint history" VerticalAlignment="Center" Margin="2,1,0,0"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <Button Theme="{StaticResource GhostButton}" Command="{Binding RefreshCommand}"
+                                chrome:WindowDecorationProperties.ElementRole="User"
+                                ToolTip.Tip="Re-read every tracked file">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <controls:LineIcon Data="{StaticResource IconRefresh}" Width="14" Height="14"/>
+                                <TextBlock Text="Refresh"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Theme="{StaticResource PrimaryButton}" Command="{Binding AddFilesCommand}"
+                                MinHeight="30" Padding="12,6"
+                                chrome:WindowDecorationProperties.ElementRole="User"
+                                ToolTip.Tip="Add Word, Excel or PowerPoint files (or drop them on the window)">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <controls:LineIcon Data="{StaticResource IconPlus}" Width="14" Height="14"/>
+                                <TextBlock Text="Track document"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Caption buttons (Windows / Linux) -->
+                    <StackPanel x:Name="CaptionButtons" Grid.Column="4" Orientation="Horizontal" Spacing="2"
+                                VerticalAlignment="Center" Margin="16,0,0,0">
+                        <Border Width="1" Height="18" Background="{StaticResource HairlineStrongBrush}" Margin="0,0,10,0"/>
+                        <Button Theme="{StaticResource CaptionButton}" Click="OnMinimizeClick"
+                                chrome:WindowDecorationProperties.ElementRole="MinimizeButton" ToolTip.Tip="Minimize">
+                            <controls:LineIcon Data="{StaticResource IconMinimize}" Width="14" Height="14"/>
+                        </Button>
+                        <Button x:Name="MaximizeButton" Theme="{StaticResource CaptionButton}" Click="OnMaximizeClick"
+                                chrome:WindowDecorationProperties.ElementRole="MaximizeButton" ToolTip.Tip="Maximize">
+                            <controls:LineIcon x:Name="MaximizeIcon" Data="{StaticResource IconMaximize}" Width="13" Height="13"/>
+                        </Button>
+                        <Button Theme="{StaticResource CaptionButton}" Classes="close" Click="OnCloseClick"
+                                chrome:WindowDecorationProperties.ElementRole="CloseButton" ToolTip.Tip="Close">
+                            <controls:LineIcon Data="{StaticResource IconClose}" Width="14" Height="14"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <DockPanel Grid.Row="1" Margin="24,16,24,24">
+            <!-- Notification -->
+            <Border DockPanel.Dock="Top" Classes="modal" Padding="14,10" Margin="0,0,0,12"
+                    IsVisible="{Binding HasNotification}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Panel Margin="0,0,14,0" VerticalAlignment="Center">
+                        <TextBlock Classes="eyebrow clean" Text="DONE"
+                                   IsVisible="{Binding !Notification.IsError, FallbackValue=False}"/>
+                        <TextBlock Classes="eyebrow problem" Text="ERROR"
+                                   IsVisible="{Binding Notification.IsError, FallbackValue=False}"/>
+                    </Panel>
+                    <TextBlock Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap"
+                               Text="{Binding Notification.Message, FallbackValue=''}"/>
+                    <Button Grid.Column="2" Theme="{StaticResource GhostIconButton}" Margin="12,0,0,0"
+                            Command="{Binding DismissNotificationCommand}" ToolTip.Tip="Dismiss">
+                        <controls:LineIcon Data="{StaticResource IconClose}" Width="14" Height="14"/>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Three columns: files · checkpoints · details -->
+            <Grid ColumnDefinitions="300,12,*,12,380">
+                <views:FilesPanel Grid.Column="0"/>
+                <views:CheckpointsPanel Grid.Column="2"/>
+                <views:DetailsPanel Grid.Column="4"/>
+            </Grid>
+            </DockPanel>
+        </Grid>
+
+        <!-- Busy veil -->
+        <Border Background="#99F7F7F4" IsVisible="{Binding IsBusy}" IsHitTestVisible="False">
+            <Border Classes="modal" BoxShadow="{StaticResource PopoverShadow}" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20,14">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <ProgressBar IsIndeterminate="True" Width="80" Height="2" MinWidth="0"
+                                 Foreground="{StaticResource InkBrush}" Background="{StaticResource LinenBrush}"/>
+                    <TextBlock Classes="mono" Text="working…"/>
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
+</Window>

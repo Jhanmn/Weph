@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Weph.Engine.Infrastructure</RootNamespace>
+    </PropertyGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="Weph.Engine.Infrastructure.Tests"/>
+    </ItemGroup>
+    <ItemGroup>
+        <PackageReference Include="DocumentFormat.OpenXml"/>
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\Weph.Engine.Application\Weph.Engine.Application.csproj"/>
+    </ItemGroup>
+</Project>

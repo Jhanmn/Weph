@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Weph.Engine.Application</RootNamespace>
+    </PropertyGroup>
+    <ItemGroup>
+        <!-- Application layer: depends on the domain only. Ports are implemented by infrastructure. -->
+        <ProjectReference Include="..\Weph.Engine.Domain\Weph.Engine.Domain.csproj"/>
+    </ItemGroup>
+</Project>

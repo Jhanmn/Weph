@@ -1,0 +1,22 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Weph.App"
+             Name="Weph"
+             RequestedThemeVariant="Light">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Weph/Styles/Tokens.axaml"/>
+                <ResourceInclude Source="avares://Weph/Styles/Controls.axaml"/>
+                <ResourceInclude Source="avares://Weph/Styles/Icons.axaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <!-- The app draws its own title bar; keep the theme's drawn title bar see-through. -->
+            <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="Transparent"/>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <Fluent2Theme/>
+        <StyleInclude Source="avares://Weph/Styles/Typography.axaml"/>
+    </Application.Styles>
+</Application>

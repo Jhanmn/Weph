@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\Weph.Engine.Application\Weph.Engine.Application.csproj"/>
+    </ItemGroup>
+</Project>

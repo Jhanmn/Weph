@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Weph.Engine</RootNamespace>
+    </PropertyGroup>
+    <!-- The engine's public entry point: wires the onion layers into a Unity container. -->
+    <ItemGroup>
+        <PackageReference Include="Unity.Container"/>
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\Weph.Engine.Infrastructure\Weph.Engine.Infrastructure.csproj"/>
+    </ItemGroup>
+</Project>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <ItemGroup>
+        <PackageReference Include="Avalonia.Headless.XUnit"/>
+        <PackageReference Include="Avalonia.Skia"/>
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\Weph\Weph.csproj"/>
+        <ProjectReference Include="..\Weph.Engine.TestSupport\Weph.Engine.TestSupport.csproj"/>
+    </ItemGroup>
+</Project>
