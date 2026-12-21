@@ -22,4 +22,10 @@ public sealed record DocumentOverview(
     public CheckpointSummary? Head => Checkpoints.FirstOrDefault(c => c.IsHead);
 
     public bool CanCommit => State is WorkingState.Untracked or WorkingState.Modified;
+
+    /// <summary>Checkpoints missing from the file that were recovered from Weph's backup.</summary>
+    public int RecoveredCheckpointCount { get; init; }
+
+    /// <summary>The application that has the document open right now, if any (e.g. "WPS Office").</summary>
+    public string? OpenIn { get; init; }
 }

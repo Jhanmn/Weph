@@ -209,6 +209,64 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task A_document_open_in_another_app_shows_a_warning()
+    {
+        var head = Summaries.Checkpoint("v1", isHead: true);
+        _documents.GetOverviewAsync(Report, Arg.Any<CancellationToken>())
+            .Returns(Summaries.Overview(Report, WorkingState.Clean, [head]) with { OpenIn = "WPS Office" });
+        await SelectAsync(Report);
+
+        Assert.True(_viewModel.IsOpenElsewhere);
+        Assert.Contains("open in WPS Office", _viewModel.OpenElsewhereText);
+
+        _viewModel.SelectedCheckpoint = _viewModel.Checkpoints[0];
+        _viewModel.RequestRestoreCommand.Execute(null);
+        Assert.Contains("Close it in WPS Office first", _viewModel.ConfirmationText);
+    }
+
+    [Fact]
+    public async Task A_closed_document_shows_no_warnings()
+    {
+        Overview(Report, WorkingState.Clean, Summaries.Checkpoint("v1", isHead: true));
+        await SelectAsync(Report);
+
+        Assert.False(_viewModel.IsOpenElsewhere);
+        Assert.Empty(_viewModel.OpenElsewhereText);
+        Assert.False(_viewModel.HasRecoveredCheckpoints);
+        Assert.Empty(_viewModel.RecoveredText);
+    }
+
+    [Theory]
+    [InlineData(1, "1 checkpoint was missing")]
+    [InlineData(3, "3 checkpoints were missing")]
+    public async Task Recovered_checkpoints_are_explained(int count, string expected)
+    {
+        _documents.GetOverviewAsync(Report, Arg.Any<CancellationToken>())
+            .Returns(Summaries.Overview(Report, WorkingState.Modified, [Summaries.Checkpoint("v1", isHead: true)]) with { RecoveredCheckpointCount = count });
+        await SelectAsync(Report);
+
+        Assert.True(_viewModel.HasRecoveredCheckpoints);
+        Assert.StartsWith(expected, _viewModel.RecoveredText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Refreshing_picks_up_that_the_document_was_opened_elsewhere()
+    {
+        Track(Report);
+        Overview(Report, WorkingState.Clean, Summaries.Checkpoint("v1", isHead: true));
+        await _viewModel.InitializeAsync();
+        await LoadedAsync();
+        Assert.False(_viewModel.IsOpenElsewhere);
+
+        _documents.GetOverviewAsync(Report, Arg.Any<CancellationToken>())
+            .Returns(Summaries.Overview(Report, WorkingState.Clean, [Summaries.Checkpoint("v1", isHead: true)]) with { OpenIn = "LibreOffice" });
+        await _viewModel.RefreshStatusesAsync();
+        await WaitUntilAsync(() => _viewModel.IsOpenElsewhere);
+
+        Assert.Contains("LibreOffice", _viewModel.OpenElsewhereText);
+    }
+
+    [Fact]
     public async Task Cancelling_a_confirmation_does_nothing()
     {
         Overview(Report, WorkingState.Clean, Summaries.Checkpoint("v1", isHead: true));

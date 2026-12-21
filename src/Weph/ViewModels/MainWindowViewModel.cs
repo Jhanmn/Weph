@@ -59,7 +59,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         nameof(HasOverview), nameof(StateLabel), nameof(KindName), nameof(FileSize), nameof(LastModified),
         nameof(HistorySize), nameof(StoredContent), nameof(CheckpointCountLabel), nameof(CanCommitState),
         nameof(HasPendingChanges), nameof(PendingSummary), nameof(HasNoCheckpoints), nameof(OverviewError),
-        nameof(IsModified), nameof(IsClean), nameof(IsProblem))]
+        nameof(IsModified), nameof(IsClean), nameof(IsProblem),
+        nameof(IsOpenElsewhere), nameof(OpenElsewhereText), nameof(HasRecoveredCheckpoints), nameof(RecoveredText),
+        nameof(ConfirmationText))]
     [NotifyCanExecuteChangedFor(nameof(CommitCommand))]
     public partial DocumentOverview? Overview { get; set; }
 
@@ -103,6 +105,21 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool IsProblem => Overview?.State is WorkingState.Missing or WorkingState.Unreadable;
 
     public bool CanCommitState => Overview?.CanCommit == true;
+
+    public bool IsOpenElsewhere => Overview?.OpenIn is not null;
+
+    public string OpenElsewhereText => Overview?.OpenIn is { } editor
+        ? $"This file is open in {editor}. Saving there writes {editor}'s copy over the file and drops what Weph changed since it was opened. Save and close it in {editor} before you commit or restore."
+        : string.Empty;
+
+    public bool HasRecoveredCheckpoints => Overview?.RecoveredCheckpointCount > 0;
+
+    public string RecoveredText => Overview?.RecoveredCheckpointCount switch
+    {
+        null or 0 => string.Empty,
+        1 => "1 checkpoint was missing from the file — another app saved over Weph's history. Weph recovered it from its backup; the next commit writes it back into the file.",
+        var n => $"{n} checkpoints were missing from the file — another app saved over Weph's history. Weph recovered them from its backup; the next commit writes them back into the file.",
+    };
 
     public bool CanDeleteSelected => SelectedCheckpoint is { IsHead: false };
 
@@ -148,9 +165,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public string ConfirmationText => PendingConfirmation switch
     {
-        ConfirmationKind.Restore => IsModified
+        ConfirmationKind.Restore => (IsModified
             ? "The file will be replaced by this version. Your uncommitted edits are saved as a checkpoint first, so nothing is lost."
-            : "The file will be replaced by this version. Every other checkpoint stays inside the file.",
+            : "The file will be replaced by this version. Every other checkpoint stays inside the file.")
+            + (Overview?.OpenIn is { } editor ? $" Close it in {editor} first, or {editor} will save its old copy over it." : string.Empty),
         ConfirmationKind.Delete => "The checkpoint is removed from the file for good. Content only it used is dropped.",
         _ => string.Empty,
     };
@@ -356,7 +374,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             var overview = await Task.Run(() => _documents.GetOverviewAsync(file.Path));
             file.Apply(overview);
-            if (file == SelectedFile && Overview is not null && overview.State != Overview.State)
+            if (file == SelectedFile && Overview is not null
+                && (overview.State != Overview.State || overview.OpenIn != Overview.OpenIn || overview.RecoveredCheckpointCount != Overview.RecoveredCheckpointCount))
             {
                 await ReloadSelectedAsync();
             }

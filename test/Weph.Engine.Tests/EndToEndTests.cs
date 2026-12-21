@@ -78,6 +78,47 @@ public sealed class EndToEndTests : IDisposable
         Assert.Equal(WorkingState.Clean, (await _engine.Documents.GetOverviewAsync(path, ct)).State);
     }
 
+    /// <summary>
+    /// The reported bug: WPS Office had the document open while Weph committed. Saving in WPS wrote
+    /// its own copy (without Weph's history) over the file, so every commit seemed to replace the
+    /// previous checkpoint.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Extensions))]
+    public async Task Checkpoints_survive_an_editor_that_saves_over_the_embedded_history(string extension)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var path = _engine.CreateFile("doc" + extension, Create(extension, "v1"));
+        var first = await _engine.Documents.CommitAsync(path, "First", ct);
+
+        File.WriteAllBytes(path, Create(extension, "v2")); // the editor's copy knows nothing of Weph
+        var recovered = await _engine.Documents.GetOverviewAsync(path, ct);
+        var second = await _engine.Documents.CommitAsync(path, "Second", ct);
+        File.WriteAllBytes(path, Create(extension, "v3"));
+        var third = await _engine.Documents.CommitAsync(path, "Third", ct);
+
+        Assert.Equal(WorkingState.Modified, recovered.State);
+        Assert.Equal(1, recovered.RecoveredCheckpointCount);
+        var overview = await _engine.Documents.GetOverviewAsync(path, ct);
+        Assert.Equal([third.Id, second.Id, first.Id], overview.Checkpoints.Select(c => c.Id));
+        Assert.Equal(0, overview.RecoveredCheckpointCount);
+
+        await _engine.Documents.RestoreAsync(path, first.Id, ct);
+        Assert.Equal("v1", Read(extension, File.ReadAllBytes(path)));
+    }
+
+    [Fact]
+    public async Task Overview_reports_a_document_that_is_open_in_another_app()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var path = _engine.CreateFile("Test Filewps.docx", OfficeDocuments.Word("v1"));
+        File.WriteAllText(_engine.Directory.File(".~st Filewps.docx"), "lock");
+
+        var overview = await _engine.Documents.GetOverviewAsync(path, ct);
+
+        Assert.Equal("WPS Office", overview.OpenIn);
+    }
+
     [Fact]
     public async Task Restore_with_uncommitted_edits_creates_a_safety_checkpoint()
     {

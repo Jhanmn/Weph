@@ -11,7 +11,9 @@ public sealed class DocumentHistoryService(
     IHistoryEmbedder embedder,
     IPackageSnapshotter snapshotter,
     IClock clock,
-    IUserIdentity identity) : IDocumentHistoryService
+    IUserIdentity identity,
+    IHistoryBackup backup,
+    IOpenDocumentDetector editors) : IDocumentHistoryService
 {
     // Commits and restores rewrite the file; never let two of them interleave.
     private readonly SemaphoreSlim _writeGate = new(1, 1);
@@ -23,7 +25,7 @@ public sealed class DocumentHistoryService(
 
         if (!fileSystem.FileExists(path))
         {
-            return Empty(path, kind, WorkingState.Missing, metadata: null, error: null);
+            return Empty(path, kind, WorkingState.Missing, metadata: null, error: null) with { OpenIn = editors.FindEditor(path) };
         }
 
         var metadata = fileSystem.GetMetadata(path);
@@ -34,7 +36,7 @@ public sealed class DocumentHistoryService(
         }
         catch (WephException exception)
         {
-            return Empty(path, kind, WorkingState.Unreadable, metadata, exception.Message);
+            return Empty(path, kind, WorkingState.Unreadable, metadata, exception.Message) with { OpenIn = editors.FindEditor(path) };
         }
 
         var history = document.History;
@@ -57,7 +59,11 @@ public sealed class DocumentHistoryService(
             history.Blobs.TotalLength,
             history.Blobs.Count,
             [.. history.Checkpoints.Select(c => CheckpointSummary.From(history, c)).Reverse()],
-            pending);
+            pending)
+        {
+            RecoveredCheckpointCount = document.RecoveredCount,
+            OpenIn = editors.FindEditor(path),
+        };
     }
 
     public async Task<CheckpointSummary> CommitAsync(string path, string message, CancellationToken cancellationToken = default)
@@ -81,8 +87,7 @@ public sealed class DocumentHistoryService(
                 identity.UserName,
                 clock.Now);
 
-            var embedded = embedder.Embed(document.Content, kind, history);
-            await fileSystem.WriteAllBytesAsync(path, embedded, cancellationToken).ConfigureAwait(false);
+            await WriteAsync(path, kind, document.Content, history, cancellationToken).ConfigureAwait(false);
             return CheckpointSummary.From(history, checkpoint);
         }
         finally
@@ -117,8 +122,7 @@ public sealed class DocumentHistoryService(
 
             history.MoveHead(target.Id);
             var restored = snapshotter.Restore(target.Snapshot, history.Blobs);
-            var embedded = embedder.Embed(restored, kind, history);
-            await fileSystem.WriteAllBytesAsync(path, embedded, cancellationToken).ConfigureAwait(false);
+            await WriteAsync(path, kind, restored, history, cancellationToken).ConfigureAwait(false);
 
             return new RestoreResult(CheckpointSummary.From(history, target), safety);
         }
@@ -160,8 +164,7 @@ public sealed class DocumentHistoryService(
         {
             var document = await LoadAsync(path, kind, cancellationToken).ConfigureAwait(false);
             document.History.Remove(checkpointId);
-            var embedded = embedder.Embed(document.Content, kind, document.History);
-            await fileSystem.WriteAllBytesAsync(path, embedded, cancellationToken).ConfigureAwait(false);
+            await WriteAsync(path, kind, document.Content, document.History, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -177,16 +180,33 @@ public sealed class DocumentHistoryService(
         }
 
         var bytes = await fileSystem.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+        ExtractedDocument extracted;
+        CapturedPackage working;
         try
         {
-            var extracted = embedder.Extract(bytes, kind);
-            var working = snapshotter.Capture(extracted.Content);
-            return new LoadedDocument(extracted.History, extracted.Content, working, extracted.EmbeddedLength);
+            extracted = embedder.Extract(bytes, kind);
+            working = snapshotter.Capture(extracted.Content);
         }
         catch (Exception exception) when (exception is not WephException and not OperationCanceledException)
         {
             throw new InvalidDocumentException(path, exception);
         }
+
+        // Another app may have saved over the embedded history; the backup fills the gaps.
+        var merge = HistoryMerge.Merge(extracted.History, await backup.LoadAsync(path, cancellationToken).ConfigureAwait(false));
+        if (merge.BackupIsOutdated)
+        {
+            await backup.SaveAsync(path, merge.History, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new LoadedDocument(merge.History, extracted.Content, working, extracted.EmbeddedLength, merge.RecoveredCount);
+    }
+
+    private async Task WriteAsync(string path, DocumentKind kind, byte[] content, CheckpointHistory history, CancellationToken cancellationToken)
+    {
+        var embedded = embedder.Embed(content, kind, history);
+        await fileSystem.WriteAllBytesAsync(path, embedded, cancellationToken).ConfigureAwait(false);
+        await backup.SaveAsync(path, history, cancellationToken).ConfigureAwait(false);
     }
 
     private static DocumentOverview Empty(string path, DocumentKind kind, WorkingState state, FileMetadata? metadata, string? error) =>
@@ -196,5 +216,6 @@ public sealed class DocumentHistoryService(
         CheckpointHistory History,
         byte[] Content,
         CapturedPackage Working,
-        long EmbeddedLength);
+        long EmbeddedLength,
+        int RecoveredCount);
 }

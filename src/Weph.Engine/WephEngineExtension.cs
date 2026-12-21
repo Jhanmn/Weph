@@ -35,6 +35,8 @@ public sealed class WephEngineExtension(WephStorageOptions storage) : UnityConta
         Container.RegisterType<IPackageSnapshotter, ZipPackageSnapshotter>(new ContainerControlledLifetimeManager());
         Container.RegisterType<HistoryXmlSerializer>(new ContainerControlledLifetimeManager());
         Container.RegisterType<IHistoryEmbedder, OpenXmlHistoryEmbedder>(new ContainerControlledLifetimeManager());
+        Container.RegisterType<IHistoryBackup, FileHistoryBackup>(new ContainerControlledLifetimeManager());
+        Container.RegisterType<IOpenDocumentDetector, LockFileDetector>(new ContainerControlledLifetimeManager());
 
         // Application services (use cases)
         Container.RegisterType<IDocumentHistoryService, DocumentHistoryService>(new ContainerControlledLifetimeManager());
