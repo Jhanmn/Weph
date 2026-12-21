@@ -3,6 +3,11 @@ using Weph.Engine.Domain.Checkpoints;
 namespace Weph.Engine.Application.Documents;
 
 /// <summary>Use cases around the history embedded in one document.</summary>
+/// <remarks>
+/// Commit, restore and delete succeed once the document is written. A backup that could not be
+/// updated does not fail them: every overview retries it and reports
+/// <see cref="DocumentOverview.BackupError"/> if it still fails.
+/// </remarks>
 public interface IDocumentHistoryService
 {
     /// <summary>Reads the document and its embedded history. Never throws for missing or broken files.</summary>

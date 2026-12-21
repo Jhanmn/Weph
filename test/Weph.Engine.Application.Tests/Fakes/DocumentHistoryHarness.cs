@@ -9,7 +9,7 @@ internal sealed class DocumentHistoryHarness
 
     public DocumentHistoryHarness()
     {
-        Service = new DocumentHistoryService(FileSystem, Embedder, new FakeSnapshotter(), Clock, Identity);
+        Service = new DocumentHistoryService(FileSystem, Embedder, new FakeSnapshotter(), Clock, Identity, Backup, Editors);
     }
 
     public InMemoryFileSystem FileSystem { get; } = new();
@@ -19,6 +19,10 @@ internal sealed class DocumentHistoryHarness
     public FakeClock Clock { get; } = new();
 
     public FakeIdentity Identity { get; } = new();
+
+    public FakeBackup Backup { get; } = new();
+
+    public FakeEditors Editors { get; } = new();
 
     public DocumentHistoryService Service { get; }
 
@@ -37,6 +41,9 @@ internal sealed class DocumentHistoryHarness
         var content = FakePackage.Of(parts);
         FileSystem.Put(path, history is null ? content : Embedder.Embed(content, Weph.Engine.Domain.Documents.DocumentKind.Word, history));
     }
+
+    /// <summary>What an editor that loaded the document before Weph wrote to it does on save.</summary>
+    public void OverwriteWithoutHistory(string path, params string[] parts) => FileSystem.Put(path, FakePackage.Of(parts));
 
     public Task<DocumentOverview> Overview(string path = DocPath) => Service.GetOverviewAsync(path, Ct);
 }

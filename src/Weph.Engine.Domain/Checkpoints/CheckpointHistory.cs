@@ -10,13 +10,19 @@ namespace Weph.Engine.Domain.Checkpoints;
 public sealed class CheckpointHistory
 {
     private readonly List<Checkpoint> _checkpoints = [];
+    private readonly HashSet<CheckpointId> _deletedIds = [];
 
     public CheckpointHistory()
     {
     }
 
     /// <summary>Rehydrates a history, e.g. after reading it from a document.</summary>
-    public CheckpointHistory(IEnumerable<Checkpoint> checkpoints, CheckpointId? headId, BlobStore blobs)
+    /// <param name="deletedIds">Checkpoints that were deleted on purpose; ids that still exist are ignored.</param>
+    public CheckpointHistory(
+        IEnumerable<Checkpoint> checkpoints,
+        CheckpointId? headId,
+        BlobStore blobs,
+        IEnumerable<CheckpointId>? deletedIds = null)
     {
         ArgumentNullException.ThrowIfNull(checkpoints);
         ArgumentNullException.ThrowIfNull(blobs);
@@ -45,12 +51,20 @@ public sealed class CheckpointHistory
         {
             throw new CorruptHistoryException("History has checkpoints but no head.");
         }
+
+        _deletedIds.UnionWith((deletedIds ?? []).Where(id => Find(id) is null));
     }
 
     public BlobStore Blobs { get; } = new();
 
     /// <summary>All checkpoints, oldest first.</summary>
     public IReadOnlyList<Checkpoint> Checkpoints => _checkpoints;
+
+    /// <summary>
+    /// Ids of deleted checkpoints. They tell a deleted checkpoint from a lost one when two copies
+    /// of a history are merged.
+    /// </summary>
+    public IReadOnlySet<CheckpointId> DeletedIds => _deletedIds;
 
     public CheckpointId? HeadId { get; private set; }
 
@@ -148,6 +162,7 @@ public sealed class CheckpointHistory
 
         var index = _checkpoints.IndexOf(checkpoint);
         _checkpoints.RemoveAt(index);
+        _deletedIds.Add(checkpoint.Id);
 
         for (var i = 0; i < _checkpoints.Count; i++)
         {

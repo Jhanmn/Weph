@@ -167,11 +167,12 @@ public sealed class DocumentHistoryServiceCommitTests
         var failing = new WriteFailingFileSystem();
         failing.Put(path, FakePackage.Of("a.xml=1"));
         var service = new Weph.Engine.Application.Documents.DocumentHistoryService(
-            failing, _h.Embedder, new FakeSnapshotter(), _h.Clock, _h.Identity);
+            failing, _h.Embedder, new FakeSnapshotter(), _h.Clock, _h.Identity, _h.Backup, _h.Editors);
 
         await Assert.ThrowsAsync<DocumentLockedException>(() => service.CommitAsync(path, "m", _h.Ct));
 
         Assert.Equal(FakePackage.Of("a.xml=1"), failing.Get(path));
+        Assert.Null(_h.Backup.Find(path));
     }
 
     [Fact]
@@ -181,7 +182,7 @@ public sealed class DocumentHistoryServiceCommitTests
         var path = DocumentHistoryHarness.DocPath;
         gate.Put(path, FakePackage.Of("a.xml=1"));
         var service = new Weph.Engine.Application.Documents.DocumentHistoryService(
-            gate, _h.Embedder, new FakeSnapshotter(), _h.Clock, _h.Identity);
+            gate, _h.Embedder, new FakeSnapshotter(), _h.Clock, _h.Identity, _h.Backup, _h.Editors);
 
         var first = service.CommitAsync(path, "one", _h.Ct);
         await gate.FirstWriteStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), _h.Ct);

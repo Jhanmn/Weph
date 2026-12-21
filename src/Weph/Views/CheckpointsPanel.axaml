@@ -43,6 +43,33 @@
                                Text="{Binding StateLabel}"/>
                 </Grid>
 
+                <!-- Another app has the file open: its next save drops Weph's history -->
+                <Border DockPanel.Dock="Top" Classes="field" Margin="0,0,0,12" IsVisible="{Binding IsOpenElsewhere}">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <controls:LineIcon Classes="accent" Data="{StaticResource IconAlert}" Width="16" Height="16"
+                                           VerticalAlignment="Top" Margin="0,2,12,0"/>
+                        <TextBlock Grid.Column="1" Classes="helper" TextWrapping="Wrap" Text="{Binding OpenElsewhereText}"/>
+                    </Grid>
+                </Border>
+
+                <!-- The backup is stale: commits work, but recovery would not -->
+                <Border DockPanel.Dock="Top" Classes="field" Margin="0,0,0,12" IsVisible="{Binding HasBackupError}">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <controls:LineIcon Classes="accent" Data="{StaticResource IconAlert}" Width="16" Height="16"
+                                           VerticalAlignment="Top" Margin="0,2,12,0"/>
+                        <TextBlock Grid.Column="1" Classes="helper" TextWrapping="Wrap" Text="{Binding BackupErrorText}"/>
+                    </Grid>
+                </Border>
+
+                <!-- Checkpoints that only Weph's backup still knew -->
+                <Border DockPanel.Dock="Top" Classes="field" Margin="0,0,0,12" IsVisible="{Binding HasRecoveredCheckpoints}">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <controls:LineIcon Data="{StaticResource IconLayers}" Width="16" Height="16"
+                                           VerticalAlignment="Top" Margin="0,2,12,0"/>
+                        <TextBlock Grid.Column="1" Classes="helper" TextWrapping="Wrap" Text="{Binding RecoveredText}"/>
+                    </Grid>
+                </Border>
+
                 <!-- Commit composer -->
                 <Border DockPanel.Dock="Top" Classes="modal" Margin="0,0,0,20" IsVisible="{Binding CanCommitState}">
                     <StackPanel Spacing="12">
